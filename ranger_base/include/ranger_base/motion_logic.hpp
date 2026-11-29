@@ -48,7 +48,8 @@ constexpr uint8_t kModeThree = 3;
 
 // Below this |angular.z| a twist with no sideways part is driven straight (as before).
 constexpr double kMinAngularForArc = 1e-6;
-// Upper bound on the inner steering angle of an arc before the Ackermann clamp (as before).
+// Upper bound on the steering value sent for an arc, applied before the Ackermann clamp (as
+// before). Whichever angle is sent (see CommandFromTwist), this bound and the clamp apply to it.
 constexpr double kMaxArcInnerAngle = 40.0 * 3.14159265358979323846 / 180.0;
 
 // Geometry limits, all taken from ranger_params.hpp by the node.
@@ -111,22 +112,31 @@ struct MotionCommand
   bool steering_clamped;
 };
 
-// Stateless: the result depends on the twist, the limits and the zero policy only.
+// Stateless: the result depends on the twist, the limits, the zero policy and the arc choice only.
 // Exact zeros of either sign are equal; tiny non-zero values are not rounded away.
 //   vy != 0, vx != 0:  oblique, steering atan(vy / vx), speed sign(vx) * hypot(vx, vy);
 //                      wz is dropped.
 //   vy != 0, vx == 0:  oblique, steering +max_steer_angle_parallel, speed vy; wz is dropped.
 //                      (The steering wraps here: a tiny x of the other sign asks for -90 degrees.)
 //   vy == 0, |wz| < kMinAngularForArc:  Ackermann straight, speed vx; a non-zero wz is dropped.
-//   vy == 0, |vx| / |wz| >= min_turn_radius:  Ackermann arc, inner angle atan((L / 2) / R)
-//                      signed by wz * vx, clamped to max_steer_angle_ackermann; speed vx.
+//   vy == 0, |vx| / |wz| >= min_turn_radius:  Ackermann arc of radius R = |vx| / |wz|, speed vx.
+//                      Steering, signed by wz * vx, at most kMaxArcInnerAngle, then clamped to
+//                      max_steer_angle_ackermann:
+//                      - arc_inner_angle false (default, as before): atan((L / 2) / R), the
+//                        central angle (front-axle midpoint) for a turn centre at R;
+//                      - arc_inner_angle true: atan((L / 2) / (R - T / 2)), the inner wheels'
+//                        angle for a turn centre at R.
+//                      The base reports the steering as the inner wheels' angle. A base whose
+//                      firmware puts the inner wheels at the value sent (the Ranger Mini 3.0
+//                      measured so far) turns about R + T / 2 with the default and about R with
+//                      arc_inner_angle.
 //   vy == 0, |vx| / |wz| < min_turn_radius:  spin at wz, clamped to max_angular_speed;
 //                      vx is dropped.
 //   all zero:  Ackermann with speed 0 and steering 0, unless the zero policy keeps the mode.
 //   not finite:  rejected (valid == false), nothing is sent.
 MotionCommand CommandFromTwist(
   double vx, double vy, double wz, const Limits & limits,
-  const ZeroCommandPolicy & zero_policy);
+  const ZeroCommandPolicy & zero_policy, bool arc_inner_angle = false);
 
 // Where commands go. The node implements it with the SDK; tests use a recording fake.
 class CommandSink

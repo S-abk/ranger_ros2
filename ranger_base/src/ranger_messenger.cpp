@@ -72,15 +72,21 @@ void RangerROSMessenger::LoadParameters() {
   // oblique or spin mode so the wheels do not swing back at every stop.
   zero_command_keeps_mode_ =
       node_->declare_parameter<bool>("zero_command_keeps_mode", false);
+  // Off by default (the earlier behaviour: an arc sends the central angle). When on, an arc sends
+  // the inner wheels' angle for the commanded radius, for a base whose firmware puts the inner
+  // wheels at the value sent.
+  arc_steering_inner_angle_ =
+      node_->declare_parameter<bool>("arc_steering_inner_angle", false);
 
   RCLCPP_INFO(node_->get_logger(),
       "Successfully loaded the following parameters: \n port_name: %s\n "
       "robot_model: %s\n odom_frame: %s\n base_frame: %s\n "
       "update_rate: %d\n odom_topic_name: %s\n "
-      "publish_odom_tf: %d\n zero_command_keeps_mode: %d\n",
+      "publish_odom_tf: %d\n zero_command_keeps_mode: %d\n "
+      "arc_steering_inner_angle: %d\n",
       port_name_.c_str(), robot_model_.c_str(), odom_frame_.c_str(),
       base_frame_.c_str(), update_rate_, odom_topic_name_.c_str(),
-      publish_odom_tf_, zero_command_keeps_mode_);
+      publish_odom_tf_, zero_command_keeps_mode_, arc_steering_inner_angle_);
 
   // load robot parameters
   if (robot_model_ == "ranger_mini_v1") {
@@ -393,7 +399,8 @@ void RangerROSMessenger::TwistCmdCallback(geometry_msgs::msg::Twist::SharedPtr m
     zero_policy.measured_wheel_angle = robot_->GetActuatorState().motor_angles.angle_5;
   }
   const motion_logic::MotionCommand command = motion_logic::CommandFromTwist(
-      msg->linear.x, msg->linear.y, msg->angular.z, limits_, zero_policy);
+      msg->linear.x, msg->linear.y, msg->angular.z, limits_, zero_policy,
+      arc_steering_inner_angle_);
 
   if (!command.valid) {
     RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 5000,
