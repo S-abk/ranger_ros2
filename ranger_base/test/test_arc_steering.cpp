@@ -310,7 +310,7 @@ TEST(ArcSteering, LimitsAreNotWidenedNearTheClamp)
   }
 }
 
-// The numbers for the Ranger Mini 3.0 that the hardware test list uses.
+// The numbers for the Ranger Mini 3.0: a 1 m arc, the four sign cases and the clamp edge.
 TEST(ArcSteering, Mini3Numbers)
 {
   // 1 m arc: today 0.24215 (242 in the frame), inner 0.29325 (293).
@@ -320,7 +320,7 @@ TEST(ArcSteering, Mini3Numbers)
   EXPECT_NEAR(on.steering, 0.29325, 1e-5);
   EXPECT_EQ(Encode(off.steering), 242);
   EXPECT_EQ(Encode(on.steering), 293);
-  // Signs as today for the four arcs of the hardware list.
+  // Signs as today for the four 1 m arcs (forward and backward, either turn).
   EXPECT_LT(ml::CommandFromTwist(0.05, 0.0, -0.05, kV3, kDefaultZero, true).steering, 0.0);
   EXPECT_LT(ml::CommandFromTwist(-0.05, 0.0, 0.05, kV3, kDefaultZero, true).steering, 0.0);
   EXPECT_GT(ml::CommandFromTwist(-0.05, 0.0, -0.05, kV3, kDefaultZero, true).steering, 0.0);
