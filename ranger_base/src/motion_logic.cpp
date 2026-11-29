@@ -96,7 +96,7 @@ void Integrate(const Model & model, double dt, double * x, double * y, double * 
 
 MotionCommand CommandFromTwist(
   double vx, double vy, double wz, const Limits & limits,
-  const ZeroCommandPolicy & zero_policy)
+  const ZeroCommandPolicy & zero_policy, bool arc_inner_angle)
 {
   MotionCommand command{false, kModeAckermann, 0.0, 0.0, 0.0, kDropNone, false};
   if (!AllFinite(vx, vy, wz)) {
@@ -153,15 +153,20 @@ MotionCommand CommandFromTwist(
     return command;
   }
 
-  // Ackermann arc, unchanged: inner wheel angle for the radius, signed by wz * vx so that the
-  // turn has the sign of wz whether driving forward or backward.
+  // Ackermann arc, signed by wz * vx so that the turn has the sign of wz whether driving forward
+  // or backward. Default (as before): the central angle atan((L / 2) / R). The base takes the
+  // value sent as its inner wheels' angle, so the default turns about R + T / 2. With
+  // arc_inner_angle: the inner wheels' angle for a turn centre at R. The same bound and clamp
+  // apply to either value.
   const double k = (wz * vx) >= 0.0 ? 1.0 : -1.0;
-  double inner = std::atan((limits.wheelbase / 2.0) / radius);
-  inner = std::min(inner, kMaxArcInnerAngle);
+  double angle = arc_inner_angle ?
+    std::atan2(limits.wheelbase / 2.0, radius - limits.track / 2.0) :
+    std::atan((limits.wheelbase / 2.0) / radius);
+  angle = std::min(angle, kMaxArcInnerAngle);
   command.mode = kModeAckermann;
   command.speed = vx;
   command.steering = Clamp(
-    k * inner, limits.max_steer_angle_ackermann, &command.steering_clamped);
+    k * angle, limits.max_steer_angle_ackermann, &command.steering_clamped);
   return command;
 }
 

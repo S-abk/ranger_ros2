@@ -80,6 +80,11 @@ if(BUILD_TESTING)
     test/test_odometry_integrator.cpp)
   target_link_libraries(test_motion_logic ranger_base_logic)
 
+  ament_add_gtest(test_arc_steering test/test_arc_steering.cpp)
+  target_link_libraries(test_arc_steering ranger_base_logic)
+  target_compile_definitions(test_arc_steering PRIVATE
+    COMMAND_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/test/fixtures/command_jazzy")
+
   ament_add_gtest(test_replay_recordings test/test_replay_recordings.cpp)
   target_link_libraries(test_replay_recordings ranger_base_logic)
   target_compile_definitions(test_replay_recordings PRIVATE
