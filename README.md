@@ -92,21 +92,23 @@ colcon build
 
 ### Parameters
 
-* can_device (string): **can0**
+* port_name (string): **can0**
 * robot_model (string): **ranger**/ranger_mini_v1/ranger_mini_v2/ranger_mini_v3
 * update_rate (int): **50**
 * base_frame (string): **base_link**
 * odom_frame (string): **odom**
-* publish_odom_tf (bool): **true**
+* publish_odom_tf (bool): **false** (the launch files' default too); when true, the odometry
+  transform from `odom_frame` to `base_frame` is broadcast on /tf
 * odom_topic_name (string): **odom**
 * zero_command_keeps_mode (bool): **false**
-* arc_steering_inner_angle (bool): **false**
+* arc_steering_inner_angle (bool): **true**
 
 #### Behaviour parameters
 
-Both are read once at start-up and printed in the node's start-up line. Both are off by default; off,
-a zero twist and an arc are sent as in earlier versions of this driver. Neither changes the odometry,
-a topic or a message.
+Both are read once at start-up and printed in the node's start-up line. With
+`zero_command_keeps_mode` false and `arc_steering_inner_angle` false, a zero twist and an arc are
+sent as in earlier versions of this driver. Neither parameter changes the odometry, a topic or a
+message.
 
 * **zero_command_keeps_mode** changes what a zero twist sends.
   * Off (default): a zero twist sends Ackermann mode with speed 0 and steering 0. The base returns
@@ -119,22 +121,32 @@ a topic or a message.
 
 * **arc_steering_inner_angle** changes the steering value sent for an arc (Ackermann mode, no
   sideways part, radius R = |linear.x| / |angular.z| at or above the minimum turn radius).
-  * Off (default): the central angle `atan((wheelbase / 2) / R)` is sent. A base whose firmware puts
-    its inner wheels at the value sent turns about R + track / 2 instead of R. On a Ranger Mini 3.0
-    a commanded 1 m arc measured about 1.18 m (the inner wheels at 0.242 rad).
-  * On: the inner wheels' angle for a turn centre at R, `atan((wheelbase / 2) / (R - track / 2))`,
-    is sent (0.293 rad at 1 m on the Ranger Mini 3.0). Sign, speed and mode are unchanged. The same
-    40 degree bound and the same `max_steer_angle_ackermann` clamp apply. Because the inner angle is
-    larger, the clamp can act where it never did before. On the Ranger Mini 3.0 that happens for
-    commanded radii between the spin threshold (0.476 m) and 0.542 m, and those arcs are driven at
-    about 0.542 m.
-  * Not yet tried on a real base. Whether a given firmware converts the value itself is unknown, so
-    check the turn radius at low speed before relying on it.
+  * On (default): the inner wheels' angle for a turn centre at R,
+    `atan((wheelbase / 2) / (R - track / 2))`, is sent (0.293 rad at 1 m on the Ranger Mini 3.0).
+    Sign, speed and mode are the same as with it off. The 40 degree bound and the
+    `max_steer_angle_ackermann` clamp apply. Because the inner angle is larger, the clamp can act
+    where it does not with the central angle: on the Ranger Mini 3.0 for commanded radii between
+    the spin threshold (0.476 m) and 0.542 m, which are driven at about 0.542 m. Whenever the bound
+    or the clamp widens an arc, the node logs a warning (at most every 5 s) naming the commanded
+    radius and the radius the steering sent gives.
+  * Off: the central angle `atan((wheelbase / 2) / R)` is sent, as in earlier versions of this
+    driver. A base whose firmware puts its inner wheels at the value sent turns about
+    R + track / 2 instead of R.
+  * Measured on a Ranger Mini 3.0 (one base, firmware version unknown), whose firmware puts the
+    inner wheels at the value sent: with the parameter on, 1 m arcs at 0.05 and 0.10 m/s, forward
+    and backward, to either side, turned within about 1 % of the commanded curvature (inner wheels 0.292
+    to 0.293 rad, outer 0.205 to 0.206 rad); with it off, at 0.85 of it (about 1.18 m). Arcs
+    commanded at 0.5 m were driven at about 0.54 m. Whether another firmware converts the value
+    itself is unknown, so check the turn radius at low speed on a new base, and set the parameter
+    to false if the base turns tighter than commanded.
+  * The simulation messenger (`ranger_mini_v3_sim_messenger`) has the same parameter with the same
+    default.
 
 ### Published topics
 
 * /system_state (ranger_msgs::SystemState)
 * /motion_state (ranger_msgs::MotionState)
+* /motion_feedback (ranger_msgs::MotionFeedback)
 * /actuator_state (ranger_msgs::ActuatorStateArray)
 * /odom (nav_msgs::Odometry)
 * /battery_state (sensor_msgs::BatteryState)
