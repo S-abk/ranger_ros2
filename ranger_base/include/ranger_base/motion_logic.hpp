@@ -229,8 +229,8 @@ constexpr double kMaxHoldSeconds = 1.5;
 double SpinRadius(const Limits & limits);
 
 // The one place that turns a measured wheel speed into a spin rate (spin coast after a stop).
-// Sign verified for an anticlockwise spin only: the recorded wheel speed was positive while the
-// gyro showed a positive yaw rate. The clockwise sign is UNVERIFIED (not yet measured).
+// Sign verified in both directions: in recorded spins the wheel speed was positive while the gyro
+// showed a positive (anticlockwise) yaw rate, and negative while it showed a negative one.
 double SpinRateFromWheelSpeed(double wheel_speed, const Limits & limits);
 
 // Whether a measured wheel angle is possible in a geometry.

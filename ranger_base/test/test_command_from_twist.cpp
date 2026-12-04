@@ -211,8 +211,9 @@ TEST(CommandFromTwist, NoResultDependsOnEarlierCommands)
   }
 }
 
-// One row per sign case, as encoded in the frame. "seen" rows are frames that appear in a
-// recording of the real base; the others are unverified on the real base.
+// One row per sign case, as encoded in the frame. "seen" rows are sign cases driven on the real
+// base, which went where the twist says (a letter names a recording whose frame is the row's
+// exact frame); "unverified" rows have not been driven.
 TEST(CommandFromTwist, SignCaseTable)
 {
   struct Row
@@ -226,18 +227,18 @@ TEST(CommandFromTwist, SignCaseTable)
     {-0.05, 0.0, 0.0, 0, 0, -50, 0},         // backward: seen (C)
     {0.05, 0.05, 0.0, 1, 785, 70, 0},        // forward-left: seen (D2)
     {-0.05, -0.05, 0.0, 1, 785, -70, 0},     // backward-right: the frame D sent, seen going there
-    {-0.05, 0.05, 0.0, 1, -785, -70, 0},     // backward-left: unverified (negative angle)
-    {0.05, -0.05, 0.0, 1, -785, 70, 0},      // forward-right: unverified (negative angle)
+    {-0.05, 0.05, 0.0, 1, -785, -70, 0},     // backward-left: seen (negative angle)
+    {0.05, -0.05, 0.0, 1, -785, 70, 0},      // forward-right: seen (negative angle)
     {0.0, 0.05, 0.0, 1, 1570, 50, 0},        // pure left: seen (B, C, C2, y stops)
-    {0.0, -0.05, 0.0, 1, 1570, -50, 0},      // pure right: unverified
-    {-0.001, 0.05, 0.0, 1, -1550, -50, 0},   // near-sideways left, x of the other sign: unverified
+    {0.0, -0.05, 0.0, 1, 1570, -50, 0},      // pure right: seen
+    {-0.001, 0.05, 0.0, 1, -1550, -50, 0},   // near-sideways left, x of the other sign: seen
     {0.001, -0.05, 0.0, 1, -1550, 50, 0},    // near-sideways right, x of the other sign: unverified
     {0.0, 0.0, 0.2, 2, 0, 0, 200},           // spin anticlockwise: seen (E)
-    {0.0, 0.0, -0.2, 2, 0, 0, -200},         // spin clockwise: unverified
-    {0.05, 0.0, 0.08, 0, 376, 50, 0},        // arc forward-left: unverified
-    {0.05, 0.0, -0.08, 0, -376, 50, 0},      // arc forward-right: unverified
-    {-0.05, 0.0, 0.08, 0, -376, -50, 0},     // arc backward, turning left: unverified
-    {-0.05, 0.0, -0.08, 0, 376, -50, 0},     // arc backward, turning right: unverified
+    {0.0, 0.0, -0.2, 2, 0, 0, -200},         // spin clockwise: seen
+    {0.05, 0.0, 0.08, 0, 376, 50, 0},        // arc forward-left: seen
+    {0.05, 0.0, -0.08, 0, -376, 50, 0},      // arc forward-right: seen
+    {-0.05, 0.0, 0.08, 0, -376, -50, 0},     // arc backward, turning left: seen
+    {-0.05, 0.0, -0.08, 0, 376, -50, 0},     // arc backward, turning right: seen
   };
   for (const Row & r : rows) {
     SCOPED_TRACE(::testing::Message() << "(" << r.vx << ", " << r.vy << ", " << r.wz << ")");
@@ -279,8 +280,9 @@ TEST(CommandFromTwist, DroppedComponentPerCase)
 
 TEST(CommandFromTwist, AckermannClampNeverEngagesForTheMini3)
 {
-  // Below min_turn_radius the twist goes to spin, so the arc's inner angle never exceeds
-  // atan((wheelbase / 2) / min_turn_radius) = 0.478 rad, under the 0.601 rad clamp.
+  // With the central angle (this function's default argument): below min_turn_radius the twist
+  // goes to spin, so the steering sent never exceeds atan((wheelbase / 2) / min_turn_radius) =
+  // 0.478 rad, under the 0.601 rad clamp. The inner angle can reach the clamp (test_arc_steering).
   for (double radius = kV3.min_turn_radius * 1.000001; radius < 50.0; radius *= 1.01) {
     for (double v : {-0.5, 0.5}) {
       const ml::MotionCommand c = Cmd(v, 0.0, std::abs(v) / radius);

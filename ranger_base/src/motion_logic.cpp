@@ -218,7 +218,7 @@ double SpinRadius(const Limits & limits)
 
 double SpinRateFromWheelSpeed(double wheel_speed, const Limits & limits)
 {
-  // Positive wheel speed = anticlockwise (verified); clockwise unverified.
+  // Positive wheel speed = anticlockwise, negative = clockwise (both verified on the real base).
   return wheel_speed / SpinRadius(limits);
 }
 

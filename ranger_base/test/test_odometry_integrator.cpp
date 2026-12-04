@@ -157,7 +157,7 @@ TEST(OdometryIntegrator, SpinRateFromWheelSpeedSignAndRadius)
   // Anticlockwise: positive wheel speed gives a positive spin rate (verified on the real base).
   EXPECT_GT(ml::SpinRateFromWheelSpeed(0.064, kV3), 0.0);
   EXPECT_DOUBLE_EQ(ml::SpinRateFromWheelSpeed(0.064, kV3), 0.064 / ml::SpinRadius(kV3));
-  // Clockwise: UNVERIFIED on the real base (not yet measured); this only fixes the convention.
+  // Clockwise: negative wheel speed gives a negative spin rate (verified on the real base).
   EXPECT_LT(ml::SpinRateFromWheelSpeed(-0.064, kV3), 0.0);
 }
 
