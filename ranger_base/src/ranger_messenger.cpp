@@ -72,11 +72,11 @@ void RangerROSMessenger::LoadParameters() {
   // oblique or spin mode so the wheels do not swing back at every stop.
   zero_command_keeps_mode_ =
       node_->declare_parameter<bool>("zero_command_keeps_mode", false);
-  // Off by default (the earlier behaviour: an arc sends the central angle). When on, an arc sends
-  // the inner wheels' angle for the commanded radius, for a base whose firmware puts the inner
-  // wheels at the value sent.
+  // On by default: an arc sends the inner wheels' angle for the commanded radius, for a base whose
+  // firmware puts the inner wheels at the value sent (the Ranger Mini 3.0 measured so far). Off,
+  // an arc sends the central angle, as earlier versions of this driver did.
   arc_steering_inner_angle_ =
-      node_->declare_parameter<bool>("arc_steering_inner_angle", false);
+      node_->declare_parameter<bool>("arc_steering_inner_angle", true);
 
   RCLCPP_INFO(node_->get_logger(),
       "Successfully loaded the following parameters: \n port_name: %s\n "

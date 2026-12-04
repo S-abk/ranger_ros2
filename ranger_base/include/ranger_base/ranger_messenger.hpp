@@ -96,7 +96,7 @@ class RangerROSMessenger : public std::enable_shared_from_this<RangerROSMessenge
   int update_rate_;
   bool publish_odom_tf_;
   bool zero_command_keeps_mode_ = false;
-  bool arc_steering_inner_angle_ = false;
+  bool arc_steering_inner_angle_ = true;
 
   bool parking_mode_ = false;
 

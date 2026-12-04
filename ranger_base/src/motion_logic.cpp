@@ -154,10 +154,10 @@ MotionCommand CommandFromTwist(
   }
 
   // Ackermann arc, signed by wz * vx so that the turn has the sign of wz whether driving forward
-  // or backward. Default (as before): the central angle atan((L / 2) / R). The base takes the
-  // value sent as its inner wheels' angle, so the default turns about R + T / 2. With
-  // arc_inner_angle: the inner wheels' angle for a turn centre at R. The same bound and clamp
-  // apply to either value.
+  // or backward. arc_inner_angle false (as earlier versions did): the central angle
+  // atan((L / 2) / R). The base takes the value sent as its inner wheels' angle, so this turns
+  // about R + T / 2. arc_inner_angle true (the node's default): the inner wheels' angle for a turn
+  // centre at R. The same bound and clamp apply to either value.
   const double k = (wz * vx) >= 0.0 ? 1.0 : -1.0;
   double angle = arc_inner_angle ?
     std::atan2(limits.wheelbase / 2.0, radius - limits.track / 2.0) :

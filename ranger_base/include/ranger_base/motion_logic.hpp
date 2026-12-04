@@ -122,14 +122,15 @@ struct MotionCommand
 //   vy == 0, |vx| / |wz| >= min_turn_radius:  Ackermann arc of radius R = |vx| / |wz|, speed vx.
 //                      Steering, signed by wz * vx, at most kMaxArcInnerAngle, then clamped to
 //                      max_steer_angle_ackermann:
-//                      - arc_inner_angle false (default, as before): atan((L / 2) / R), the
-//                        central angle (front-axle midpoint) for a turn centre at R;
-//                      - arc_inner_angle true: atan((L / 2) / (R - T / 2)), the inner wheels'
-//                        angle for a turn centre at R.
+//                      - arc_inner_angle false (this function's default argument, and what
+//                        earlier versions of the driver sent): atan((L / 2) / R), the central
+//                        angle (front-axle midpoint) for a turn centre at R;
+//                      - arc_inner_angle true (the node's default, parameter
+//                        arc_steering_inner_angle): atan((L / 2) / (R - T / 2)), the inner
+//                        wheels' angle for a turn centre at R.
 //                      The base reports the steering as the inner wheels' angle. A base whose
 //                      firmware puts the inner wheels at the value sent (the Ranger Mini 3.0
-//                      measured so far) turns about R + T / 2 with the default and about R with
-//                      arc_inner_angle.
+//                      measured so far) turns about R + T / 2 with false and about R with true.
 //   vy == 0, |vx| / |wz| < min_turn_radius:  spin at wz, clamped to max_angular_speed;
 //                      vx is dropped.
 //   all zero:  Ackermann with speed 0 and steering 0, unless the zero policy keeps the mode.
