@@ -100,11 +100,17 @@ class WheelCommands:
 # ============================================================
 # Kinematic helpers (ported from ranger_messenger.cpp)
 # ============================================================
-def calculate_steering_angle(linear_x: float, angular_z: float):
-    """Port of CalculateSteeringAngle.
+def calculate_steering_angle(linear_x: float, angular_z: float,
+                             inner: bool = False):
+    """Port of the real driver's arc steering (CommandFromTwist).
 
     Returns (inner_wheel_angle, turn_radius).
     Sign: positive inner-wheel angle = left turn for forward motion.
+    inner False: atan((L / 2) / R), the central angle, which the
+    wheels below take as the inner angle, so the turn centre lies at
+    about R + T / 2 (as on the real base).
+    inner True (parameter arc_steering_inner_angle, the real driver's
+    default): atan((L / 2) / (R - T / 2)), the turn centre at R.
     """
     lin = abs(linear_x)
     ang = abs(angular_z)
@@ -116,7 +122,10 @@ def calculate_steering_angle(linear_x: float, angular_z: float):
         return 0.0, 0.0
     radius = lin / ang
     k = 1 if (angular_z * linear_x) >= 0 else -1
-    phi_i = math.atan((WHEELBASE / 2.0) / radius)
+    if inner:
+        phi_i = math.atan2(WHEELBASE / 2.0, radius - TRACK / 2.0)
+    else:
+        phi_i = math.atan((WHEELBASE / 2.0) / radius)
     phi_i = min(phi_i, math.radians(40.0))
     return k * phi_i, radius
 
@@ -320,12 +329,16 @@ class SimMessenger(Node):
         self.declare_parameter('base_frame', 'base_link')
         self.declare_parameter('odom_topic_name', 'odom')
         self.declare_parameter('publish_odom_tf', False)
+        # As in the real driver: on, an arc sends the inner wheels' angle.
+        self.declare_parameter('arc_steering_inner_angle', True)
 
         self.update_rate = self.get_parameter('update_rate').value
         self.odom_frame = self.get_parameter('odom_frame').value
         self.base_frame = self.get_parameter('base_frame').value
         self.odom_topic = self.get_parameter('odom_topic_name').value
         self.publish_odom_tf = self.get_parameter('publish_odom_tf').value
+        self.arc_inner_angle = bool(
+            self.get_parameter('arc_steering_inner_angle').value)
 
         # State
         self.motion_mode = MotionMode.DUAL_ACKERMAN
@@ -483,7 +496,7 @@ class SimMessenger(Node):
         if self.motion_mode == MotionMode.DUAL_ACKERMAN:
             # Compute steering and wheel velocity.
             inner_phi, _radius = calculate_steering_angle(
-                msg.linear.x, msg.angular.z
+                msg.linear.x, msg.angular.z, self.arc_inner_angle
             )
             # Clamp to max Ackermann angle (per ranger_messenger.cpp L419)
             inner_phi = max(-MAX_STEER_ACKERMANN,
