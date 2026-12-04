@@ -159,15 +159,47 @@ MotionCommand CommandFromTwist(
   // about R + T / 2. arc_inner_angle true (the node's default): the inner wheels' angle for a turn
   // centre at R. The same bound and clamp apply to either value.
   const double k = (wz * vx) >= 0.0 ? 1.0 : -1.0;
-  double angle = arc_inner_angle ?
-    std::atan2(limits.wheelbase / 2.0, radius - limits.track / 2.0) :
-    std::atan((limits.wheelbase / 2.0) / radius);
+  double angle = ArcSteeringAngle(radius, limits, arc_inner_angle);
   angle = std::min(angle, kMaxArcInnerAngle);
   command.mode = kModeAckermann;
   command.speed = vx;
   command.steering = Clamp(
     k * angle, limits.max_steer_angle_ackermann, &command.steering_clamped);
   return command;
+}
+
+double ArcSteeringAngle(double radius, const Limits & limits, bool arc_inner_angle)
+{
+  return arc_inner_angle ?
+         std::atan2(limits.wheelbase / 2.0, radius - limits.track / 2.0) :
+         std::atan((limits.wheelbase / 2.0) / radius);
+}
+
+double ArcRadiusOfSteering(double steering, const Limits & limits, bool arc_inner_angle)
+{
+  const double r = (limits.wheelbase / 2.0) / std::tan(std::abs(steering));
+  return arc_inner_angle ? r + limits.track / 2.0 : r;
+}
+
+ArcRadiusLimit CheckArcRadiusLimit(
+  double vx, double wz, const MotionCommand & command, const Limits & limits,
+  bool arc_inner_angle)
+{
+  ArcRadiusLimit result{false, 0.0, 0.0};
+  // An arc is the only Ackermann command with a non-zero steering value.
+  if (!command.valid || command.mode != kModeAckermann || command.steering == 0.0 ||
+    vx == 0.0 || wz == 0.0)
+  {
+    return result;
+  }
+  const double radius = std::abs(vx) / std::abs(wz);
+  const double sent = std::abs(command.steering);
+  if (sent < ArcSteeringAngle(radius, limits, arc_inner_angle)) {
+    result.limited = true;
+    result.commanded = radius;
+    result.delivered = ArcRadiusOfSteering(sent, limits, arc_inner_angle);
+  }
+  return result;
 }
 
 void DispatchCommand(const MotionCommand & command, CommandSink & sink)

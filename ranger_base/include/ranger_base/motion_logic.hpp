@@ -139,6 +139,28 @@ MotionCommand CommandFromTwist(
   double vx, double vy, double wz, const Limits & limits,
   const ZeroCommandPolicy & zero_policy, bool arc_inner_angle = false);
 
+// The steering angle for an arc of radius R > 0, before the bound and the clamp:
+// atan((L / 2) / R), or with arc_inner_angle atan((L / 2) / (R - T / 2)). CommandFromTwist uses it.
+double ArcSteeringAngle(double radius, const Limits & limits, bool arc_inner_angle);
+
+// The inverse: the radius of the turn centre that an arc steering value stands for, with the same
+// choice of angle. (L / 2) / tan|steering|, plus T / 2 with arc_inner_angle.
+double ArcRadiusOfSteering(double steering, const Limits & limits, bool arc_inner_angle);
+
+struct ArcRadiusLimit
+{
+  bool limited;             // the bound or the clamp made the steering smaller than the arc needs
+  double commanded;         // m, |vx| / |wz| (set when limited)
+  double delivered;         // m, the radius the steering sent stands for (set when limited)
+};
+
+// Reads a command made by CommandFromTwist from (vx, vy, wz) with the same limits and arc choice:
+// whether it is an Ackermann arc whose steering is smaller than ArcSteeringAngle for the commanded
+// radius, so that the base turns about a wider radius than commanded. The command is not changed.
+ArcRadiusLimit CheckArcRadiusLimit(
+  double vx, double wz, const MotionCommand & command, const Limits & limits,
+  bool arc_inner_angle);
+
 // Where commands go. The node implements it with the SDK; tests use a recording fake.
 class CommandSink
 {

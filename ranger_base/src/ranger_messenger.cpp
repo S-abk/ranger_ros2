@@ -417,6 +417,15 @@ void RangerROSMessenger::TwistCmdCallback(geometry_msgs::msg::Twist::SharedPtr m
         (command.dropped & motion_logic::kDropLinearY) ? " linear.y" : "",
         (command.dropped & motion_logic::kDropAngularZ) ? " angular.z" : "");
   }
+  const motion_logic::ArcRadiusLimit arc = motion_logic::CheckArcRadiusLimit(
+      msg->linear.x, msg->angular.z, command, limits_, arc_steering_inner_angle_);
+  if (arc.limited) {
+    RCLCPP_WARN_THROTTLE(
+        node_->get_logger(), *node_->get_clock(), 5000,
+        "Arc radius %.3f m is tighter than the steering limit allows; the base turns about "
+        "%.3f m",
+        arc.commanded, arc.delivered);
+  }
 
   RobotCommandSink sink(*robot_);
   motion_logic::DispatchCommand(command, sink);

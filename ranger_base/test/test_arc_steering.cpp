@@ -28,7 +28,8 @@
 
 // The arc steering choice of CommandFromTwist: by default an arc sends what it always sent; with
 // arc_inner_angle it sends the inner wheels' angle for the commanded radius, and nothing else
-// about the command changes.
+// about the command changes. Also the condition under which the node warns that the bound or the
+// clamp widens an arc (CheckArcRadiusLimit).
 
 #include <gtest/gtest.h>
 
@@ -364,6 +365,115 @@ TEST(ArcSteering, NoResultDependsOnEarlierCommands)
       EXPECT_TRUE(SameBits(c.steering, first[i].steering));
       EXPECT_TRUE(SameBits(c.angular, first[i].angular));
       EXPECT_EQ(c.steering_clamped, first[i].steering_clamped);
+    }
+  }
+}
+
+// The angle and its inverse: the first form above, and the radius back from either angle.
+TEST(ArcRadiusLimit, AngleAndRadiusAreInverse)
+{
+  for (const auto & entry : AllLimits()) {
+    const ml::Limits & limits = entry.second;
+    for (double r = limits.min_turn_radius; r < 50.0; r *= 1.01) {
+      EXPECT_NEAR(ml::ArcSteeringAngle(r, limits, true), InnerFromRadius(r, limits), 1e-15);
+      EXPECT_NEAR(
+        ml::ArcSteeringAngle(r, limits, false), std::atan((limits.wheelbase / 2.0) / r), 1e-15);
+      for (bool inner : {false, true}) {
+        const double a = ml::ArcSteeringAngle(r, limits, inner);
+        EXPECT_NEAR(ml::ArcRadiusOfSteering(a, limits, inner), r, r * 1e-12) << entry.first;
+        EXPECT_NEAR(ml::ArcRadiusOfSteering(-a, limits, inner), r, r * 1e-12) << entry.first;
+      }
+    }
+  }
+}
+
+// The condition of the clamp warning: an arc is reported exactly when the bound or the clamp
+// made its steering smaller than the angle for the commanded radius, with both radii. Reading
+// the command leaves it as it was.
+TEST(ArcRadiusLimit, ReportedExactlyWhenTheSteeringIsReduced)
+{
+  ml::Limits wide = kV3;                     // a clamp above the 40 degree bound: the bound acts
+  wide.max_steer_angle_ackermann = 1.0;
+  wide.min_turn_radius = 0.2;
+  std::map<std::string, ml::Limits> all = AllLimits();
+  all.emplace("wide", wide);
+  for (const auto & entry : all) {
+    const ml::Limits & limits = entry.second;
+    for (bool inner : {false, true}) {
+      for (double r = limits.min_turn_radius; r < 5.0; r += 0.0005) {
+        for (double vx : {-0.5, 0.5}) {
+          for (double turn : {-1.0, 1.0}) {
+            const double wz = turn * std::abs(vx) / r;
+            const ml::MotionCommand c =
+              ml::CommandFromTwist(vx, 0.0, wz, limits, kDefaultZero, inner);
+            if (c.mode != ml::kModeAckermann) {
+              continue;                      // rounding put |vx| / |wz| under the spin threshold
+            }
+            const ml::MotionCommand before = c;
+            const ml::ArcRadiusLimit a = ml::CheckArcRadiusLimit(vx, wz, c, limits, inner);
+            const double radius = std::abs(vx) / std::abs(wz);
+            const double wanted = ml::ArcSteeringAngle(radius, limits, inner);
+            const double allowed =
+              std::min(ml::kMaxArcInnerAngle, limits.max_steer_angle_ackermann);
+            SCOPED_TRACE(::testing::Message() << entry.first << " inner " << inner << " R " <<
+              radius);
+            EXPECT_EQ(a.limited, wanted > allowed);
+            if (a.limited) {
+              EXPECT_EQ(a.commanded, radius);
+              EXPECT_NEAR(a.delivered, ml::ArcRadiusOfSteering(allowed, limits, inner), 1e-12);
+              EXPECT_GT(a.delivered, a.commanded);
+            }
+            EXPECT_EQ(c.mode, before.mode);
+            EXPECT_TRUE(SameBits(c.speed, before.speed));
+            EXPECT_TRUE(SameBits(c.steering, before.steering));
+            EXPECT_TRUE(SameBits(c.angular, before.angular));
+            EXPECT_EQ(c.steering_clamped, before.steering_clamped);
+          }
+        }
+      }
+    }
+  }
+}
+
+// The Ranger Mini 3.0: with the inner angle, commanded radii from the spin threshold to 0.542 m
+// are reported and driven at about 0.542 m; with the central angle nothing is reported.
+TEST(ArcRadiusLimit, Mini3Numbers)
+{
+  const ml::MotionCommand half = ml::CommandFromTwist(0.05, 0.0, 0.1, kV3, kDefaultZero, true);
+  const ml::ArcRadiusLimit a = ml::CheckArcRadiusLimit(0.05, 0.1, half, kV3, true);
+  EXPECT_TRUE(a.limited);
+  EXPECT_DOUBLE_EQ(a.commanded, 0.5);
+  EXPECT_NEAR(a.delivered, 0.5423, 1e-4);
+  for (double r : {0.55, 1.0, 10.0}) {
+    const ml::MotionCommand c = ml::CommandFromTwist(0.05, 0.0, 0.05 / r, kV3, kDefaultZero, true);
+    EXPECT_FALSE(ml::CheckArcRadiusLimit(0.05, 0.05 / r, c, kV3, true).limited) << r;
+  }
+  for (double r = kV3.min_turn_radius; r < 5.0; r += 0.0005) {
+    const ml::MotionCommand c = ml::CommandFromTwist(0.5, 0.0, 0.5 / r, kV3, kDefaultZero, false);
+    EXPECT_FALSE(ml::CheckArcRadiusLimit(0.5, 0.5 / r, c, kV3, false).limited) << r;
+  }
+}
+
+// Nothing but an arc is ever reported: straight, a dropped tiny turn, spin, oblique, sideways,
+// zero (every policy) and a twist that is not finite.
+TEST(ArcRadiusLimit, OnlyArcsAreReported)
+{
+  const double nan = std::nan("");
+  const std::vector<std::tuple<double, double, double>> twists = {
+    {0.05, 0.0, 0.0}, {0.05, 0.0, 1e-7}, {0.0, 0.0, 0.2}, {0.05, 0.0, 0.2}, {0.05, 0.05, 0.0},
+    {0.05, 0.05, 0.3}, {0.0, -0.05, 0.0}, {0.0, 0.0, 0.0}, {nan, 0.0, 0.1}, {0.05, 0.0, nan}};
+  for (const auto & entry : AllLimits()) {
+    for (bool inner : {false, true}) {
+      for (const ml::ZeroCommandPolicy & policy : Policies()) {
+        for (const auto & t : twists) {
+          const double vx = std::get<0>(t);
+          const double wz = std::get<2>(t);
+          const ml::MotionCommand c =
+            ml::CommandFromTwist(vx, std::get<1>(t), wz, entry.second, policy, inner);
+          EXPECT_FALSE(ml::CheckArcRadiusLimit(vx, wz, c, entry.second, inner).limited)
+            << entry.first << " (" << vx << ", " << std::get<1>(t) << ", " << wz << ")";
+        }
+      }
     }
   }
 }
