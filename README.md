@@ -125,17 +125,21 @@ message.
     `atan((wheelbase / 2) / (R - track / 2))`, is sent (0.293 rad at 1 m on the Ranger Mini 3.0).
     Sign, speed and mode are the same as with it off. The 40 degree bound and the
     `max_steer_angle_ackermann` clamp apply. Because the inner angle is larger, the clamp can act
-    where it does not with the central angle: on the Ranger Mini 3.0 for commanded radii between
-    the spin threshold (0.476 m) and 0.542 m, which are driven at about 0.542 m. Whenever the bound
-    or the clamp widens an arc, the node logs a warning (at most every 5 s) naming the commanded
-    radius and the radius the steering sent gives.
+    where it does not with the central angle. The default applies to every `robot_model`; with
+    this repository's parameters the clamp acts for commanded radii between the spin threshold and
+    0.542 m on the Ranger Mini 2.0 and 3.0 (from 0.476 m) and about 1.04 m on the Ranger (from
+    0.810 m), and those arcs are driven at about the upper radius; on the Ranger Mini 1.0 it never
+    acts. Whenever the bound or the clamp widens an arc, the node logs a warning (at most every
+    5 s) naming the commanded radius and the radius the steering sent stands for.
   * Off: the central angle `atan((wheelbase / 2) / R)` is sent, as in earlier versions of this
     driver. A base whose firmware puts its inner wheels at the value sent turns about
     R + track / 2 instead of R.
   * Measured on a Ranger Mini 3.0 (one base, firmware version unknown), whose firmware puts the
     inner wheels at the value sent: with the parameter on, 1 m arcs at 0.05 and 0.10 m/s, forward
-    and backward, to either side, turned within about 1 % of the commanded curvature (inner wheels 0.292
-    to 0.293 rad, outer 0.205 to 0.206 rad); with it off, at 0.85 of it (about 1.18 m). Arcs
+    and backward, to either side, turned at 0.96 to 1.03 of the commanded curvature, depending on
+    the run and on how the path is measured; the wheels' angles (inner 0.292 to 0.293 rad, outer
+    0.205 to 0.206 rad) put the turn centre within 0.6 % of 1 m. With it off, the same arc turned
+    at 0.84 to 0.85 of the commanded curvature (about 1.18 m). Arcs
     commanded at 0.5 m were driven at about 0.54 m. Whether another firmware converts the value
     itself is unknown, so check the turn radius at low speed on a new base, and set the parameter
     to false if the base turns tighter than commanded.

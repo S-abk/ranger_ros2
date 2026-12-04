@@ -422,8 +422,8 @@ void RangerROSMessenger::TwistCmdCallback(geometry_msgs::msg::Twist::SharedPtr m
   if (arc.limited) {
     RCLCPP_WARN_THROTTLE(
         node_->get_logger(), *node_->get_clock(), 5000,
-        "Arc radius %.3f m is tighter than the steering limit allows; the base turns about "
-        "%.3f m",
+        "Arc radius %.3f m is tighter than the steering limit allows; the steering sent "
+        "stands for a radius of %.3f m",
         arc.commanded, arc.delivered);
   }
 

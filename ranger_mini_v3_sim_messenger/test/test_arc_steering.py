@@ -48,7 +48,7 @@ def test_signs_are_the_same_on_and_off():
 
 
 def test_turn_centre_at_the_commanded_radius_when_on():
-    """Above the 40 degree bound, the wheels turn about R exactly."""
+    """Where neither the bound nor the clamp acts, the wheels turn about R."""
     r = 0.6
     while r < 20.0:
         on, _ = calculate_steering_angle(1.0, 1.0 / r, True)
