@@ -122,14 +122,15 @@ struct MotionCommand
 //   vy == 0, |vx| / |wz| >= min_turn_radius:  Ackermann arc of radius R = |vx| / |wz|, speed vx.
 //                      Steering, signed by wz * vx, at most kMaxArcInnerAngle, then clamped to
 //                      max_steer_angle_ackermann:
-//                      - arc_inner_angle false (default, as before): atan((L / 2) / R), the
-//                        central angle (front-axle midpoint) for a turn centre at R;
-//                      - arc_inner_angle true: atan((L / 2) / (R - T / 2)), the inner wheels'
-//                        angle for a turn centre at R.
+//                      - arc_inner_angle false (this function's default argument, and what
+//                        earlier versions of the driver sent): atan((L / 2) / R), the central
+//                        angle (front-axle midpoint) for a turn centre at R;
+//                      - arc_inner_angle true (the node's default, parameter
+//                        arc_steering_inner_angle): atan((L / 2) / (R - T / 2)), the inner
+//                        wheels' angle for a turn centre at R.
 //                      The base reports the steering as the inner wheels' angle. A base whose
 //                      firmware puts the inner wheels at the value sent (the Ranger Mini 3.0
-//                      measured so far) turns about R + T / 2 with the default and about R with
-//                      arc_inner_angle.
+//                      measured so far) turns about R + T / 2 with false and about R with true.
 //   vy == 0, |vx| / |wz| < min_turn_radius:  spin at wz, clamped to max_angular_speed;
 //                      vx is dropped.
 //   all zero:  Ackermann with speed 0 and steering 0, unless the zero policy keeps the mode.
@@ -137,6 +138,28 @@ struct MotionCommand
 MotionCommand CommandFromTwist(
   double vx, double vy, double wz, const Limits & limits,
   const ZeroCommandPolicy & zero_policy, bool arc_inner_angle = false);
+
+// The steering angle for an arc of radius R > 0, before the bound and the clamp:
+// atan((L / 2) / R), or with arc_inner_angle atan((L / 2) / (R - T / 2)). CommandFromTwist uses it.
+double ArcSteeringAngle(double radius, const Limits & limits, bool arc_inner_angle);
+
+// The inverse: the radius of the turn centre that an arc steering value stands for, with the same
+// choice of angle. (L / 2) / tan|steering|, plus T / 2 with arc_inner_angle.
+double ArcRadiusOfSteering(double steering, const Limits & limits, bool arc_inner_angle);
+
+struct ArcRadiusLimit
+{
+  bool limited;             // the bound or the clamp made the steering smaller than the arc needs
+  double commanded;         // m, |vx| / |wz| (set when limited)
+  double delivered;         // m, the radius the steering sent stands for (set when limited)
+};
+
+// Reads a command made by CommandFromTwist from (vx, vy, wz) with the same limits and arc choice:
+// whether it is an Ackermann arc whose steering is smaller than ArcSteeringAngle for the commanded
+// radius, so that the base turns about a wider radius than commanded. The command is not changed.
+ArcRadiusLimit CheckArcRadiusLimit(
+  double vx, double wz, const MotionCommand & command, const Limits & limits,
+  bool arc_inner_angle);
 
 // Where commands go. The node implements it with the SDK; tests use a recording fake.
 class CommandSink
@@ -206,8 +229,8 @@ constexpr double kMaxHoldSeconds = 1.5;
 double SpinRadius(const Limits & limits);
 
 // The one place that turns a measured wheel speed into a spin rate (spin coast after a stop).
-// Sign verified for an anticlockwise spin only: the recorded wheel speed was positive while the
-// gyro showed a positive yaw rate. The clockwise sign is UNVERIFIED (not yet measured).
+// Sign verified in both directions: in recorded spins the wheel speed was positive while the gyro
+// showed a positive (anticlockwise) yaw rate, and negative while it showed a negative one.
 double SpinRateFromWheelSpeed(double wheel_speed, const Limits & limits);
 
 // Whether a measured wheel angle is possible in a geometry.

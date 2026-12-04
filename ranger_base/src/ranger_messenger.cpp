@@ -72,11 +72,11 @@ void RangerROSMessenger::LoadParameters() {
   // oblique or spin mode so the wheels do not swing back at every stop.
   zero_command_keeps_mode_ =
       node_->declare_parameter<bool>("zero_command_keeps_mode", false);
-  // Off by default (the earlier behaviour: an arc sends the central angle). When on, an arc sends
-  // the inner wheels' angle for the commanded radius, for a base whose firmware puts the inner
-  // wheels at the value sent.
+  // On by default: an arc sends the inner wheels' angle for the commanded radius, for a base whose
+  // firmware puts the inner wheels at the value sent (the Ranger Mini 3.0 measured so far). Off,
+  // an arc sends the central angle, as earlier versions of this driver did.
   arc_steering_inner_angle_ =
-      node_->declare_parameter<bool>("arc_steering_inner_angle", false);
+      node_->declare_parameter<bool>("arc_steering_inner_angle", true);
 
   RCLCPP_INFO(node_->get_logger(),
       "Successfully loaded the following parameters: \n port_name: %s\n "
@@ -416,6 +416,15 @@ void RangerROSMessenger::TwistCmdCallback(geometry_msgs::msg::Twist::SharedPtr m
         (command.dropped & motion_logic::kDropLinearX) ? " linear.x" : "",
         (command.dropped & motion_logic::kDropLinearY) ? " linear.y" : "",
         (command.dropped & motion_logic::kDropAngularZ) ? " angular.z" : "");
+  }
+  const motion_logic::ArcRadiusLimit arc = motion_logic::CheckArcRadiusLimit(
+      msg->linear.x, msg->angular.z, command, limits_, arc_steering_inner_angle_);
+  if (arc.limited) {
+    RCLCPP_WARN_THROTTLE(
+        node_->get_logger(), *node_->get_clock(), 5000,
+        "Arc radius %.3f m is tighter than the steering limit allows; the steering sent "
+        "stands for a radius of %.3f m",
+        arc.commanded, arc.delivered);
   }
 
   RobotCommandSink sink(*robot_);
